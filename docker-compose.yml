@@ -1,0 +1,56 @@
+# Machine Thought appliance.
+#   cp .env.example .env   (set MT_TOKEN)
+#   docker compose up --build -d
+#   curl -s localhost:8787/health
+#
+# runner  : compiles + runs kernels. Lives ONLY on an `internal` network (no internet, no host access).
+# gateway : the only published port (127.0.0.1:8787). Talks to Ollama on the host and to the runner.
+#
+# platform: FTLC's Linux build is documented for x86-64. On Apple silicon Docker Desktop runs it
+# through emulation. If your FTLC supports Linux arm64, delete the two `platform:` lines.
+x-common: &common
+  build: .
+  image: machine-thought-appliance:0.1.0
+  platform: linux/amd64
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  restart: unless-stopped
+  environment: &env
+    MT_TOKEN: ${MT_TOKEN:?set MT_TOKEN in .env (any long random string)}
+
+services:
+  runner:
+    <<: *common
+    environment:
+      <<: *env
+      ROLE: runner
+      MT_MAX_PARALLEL: "2"
+    networks: [sandbox]          # internal: no way out
+    mem_limit: 1g
+    cpus: 2
+    tmpfs:                       # writable scratch; exec needed because compiled kernels run from here
+      - /cache:size=256m,uid=10001,mode=0700
+      - /tmp:size=128m,uid=10001,mode=1777
+
+  gateway:
+    <<: *common
+    depends_on: [runner]
+    environment:
+      <<: *env
+      ROLE: gateway
+      RUNNER_URL: http://runner:8788
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      MT_MODEL: ${MT_MODEL:-qwen2.5-coder:7b}
+    networks: [sandbox, edge]
+    ports: ["127.0.0.1:8787:8787"]   # localhost only
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    mem_limit: 256m
+    tmpfs:
+      - /tmp:size=32m,uid=10001,mode=1777
+
+networks:
+  sandbox:
+    internal: true
+  edge: {}
