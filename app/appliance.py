@@ -8,7 +8,7 @@ ROLE=standalone  both in one process (development only: kernels then run next to
 Endpoints (JSON in/out, header X-Token required unless MT_ALLOW_NO_TOKEN=1):
     GET  /health
     POST /run    {"source": "...", "args": [], "optimize": true, "timeout": 5}
-    POST /think  {"step": "...", "previous": "...", "model": "qwen2.5-coder:7b", "retries": 2}
+    POST /think  {"step": "...", "previous": "...", "backend": "ollama|openai", "model": "...", "retries": 2}
 """
 from __future__ import annotations
 
@@ -35,7 +35,8 @@ class Config:
     token: str = ""
     runner_url: str = "http://runner:8788"
     max_parallel: int = 2
-    default_model: str = "qwen2.5-coder:7b"
+    default_model: str = ""
+    backend: str = "ollama"
     verbose: bool = False
 
     @classmethod
@@ -45,7 +46,8 @@ class Config:
             token=os.environ.get("MT_TOKEN", ""),
             runner_url=os.environ.get("RUNNER_URL", "http://runner:8788"),
             max_parallel=int(os.environ.get("MT_MAX_PARALLEL", "2")),
-            default_model=os.environ.get("MT_MODEL", "qwen2.5-coder:7b"),
+            default_model=os.environ.get("MT_MODEL", ""),
+            backend=os.environ.get("MT_BACKEND", "ollama"),
             verbose=os.environ.get("MT_VERBOSE") == "1",
         )
 
@@ -185,13 +187,16 @@ def make_server(cfg: Config, host: str, port: int) -> ThreadingHTTPServer:
         def _think(self, body):
             step = body.get("step")
             prev = body.get("previous")
-            model = body.get("model", cfg.default_model)
+            model = body.get("model", cfg.default_model) or None
+            backend = body.get("backend", cfg.backend)
             retries = body.get("retries", 2)
             if not isinstance(step, str) or not step.strip() or len(step) > 2000:
                 return self._send(400, {"error": "'step' must be a string of 1-2000 chars"})
             if prev is not None and (not isinstance(prev, str) or len(prev) > 4000):
                 return self._send(400, {"error": "'previous' must be a string up to 4000 chars"})
-            if not isinstance(model, str) or not MODEL_RE.match(model):
+            if backend not in mt.BACKENDS:
+                return self._send(400, {"error": f"backend must be one of {list(mt.BACKENDS)}"})
+            if model is not None and (not isinstance(model, str) or not MODEL_RE.match(model)):
                 return self._send(400, {"error": "invalid model name"})
             if isinstance(retries, bool) or not isinstance(retries, int) or not 0 <= retries <= 3:
                 return self._send(400, {"error": "'retries' must be an integer 0-3"})
@@ -204,7 +209,7 @@ def make_server(cfg: Config, host: str, port: int) -> ThreadingHTTPServer:
                         return mt.compile_and_run(source, **kw)
                     finally:
                         slots.release()
-            r = mt.think(step, prev, generate=mt.ollama_generate(model), retries=retries, runner=runner)
+            r = mt.think(step, prev, generate=mt.make_generator(backend, model), retries=retries, runner=runner)
             self._send(200, _public(r))
 
     srv = ThreadingHTTPServer((host, port), Handler)
@@ -219,6 +224,9 @@ def main() -> int:
         return 2
     if not cfg.token and os.environ.get("MT_ALLOW_NO_TOKEN") != "1":
         print("MT_TOKEN is not set. Set it, or set MT_ALLOW_NO_TOKEN=1 for local experiments.", file=sys.stderr)
+        return 2
+    if cfg.backend not in mt.BACKENDS:
+        print(f"MT_BACKEND must be one of {list(mt.BACKENDS)}", file=sys.stderr)
         return 2
     port = int(os.environ.get("PORT", "8788" if cfg.role == "runner" else "8787"))
     srv = make_server(cfg, os.environ.get("BIND", "0.0.0.0"), port)

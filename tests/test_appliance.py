@@ -41,6 +41,14 @@ class FakeOllama(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
+class FakeOpenAI(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        data = json.dumps({"choices": [{"message": {"content": "```cpp\n" + ADD + "```"}}]}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def log_message(self, *a): pass
+
+
 class T(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -53,6 +61,7 @@ class T(unittest.TestCase):
         cls.gateway = serve(appliance.make_server(cfg, "127.0.0.1", 0))
         ollama = ThreadingHTTPServer(("127.0.0.1", 0), FakeOllama)
         os.environ["OLLAMA_HOST"] = serve(ollama)
+        os.environ["OPENAI_BASE_URL"] = serve(ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAI)) + "/v1"
 
     # ---- runner
     def test_health_needs_no_token(self):
@@ -110,6 +119,17 @@ class T(unittest.TestCase):
         c, b = call(self.gateway, "/think", {"step": "add", "model": "fake:1"})
         self.assertEqual(c, 200); self.assertTrue(b["ok"], b)
         self.assertEqual((b["stdout"], b["attempts"], b["demo"]), ("42", 2, False)); self.assertNotIn("exe", b)
+
+    def test_gateway_think_openai_backend(self):
+        c, b = call(self.gateway, "/think", {"step": "add", "backend": "openai", "model": "my-model"})
+        self.assertEqual(c, 200); self.assertTrue(b["ok"], b); self.assertEqual(b["stdout"], "42")
+
+    def test_gateway_rejects_unknown_backend_and_url_fields(self):
+        self.assertEqual(call(self.gateway, "/think", {"step": "x", "backend": "evil"})[0], 400)
+        # a client-supplied base_url is simply ignored (URLs come from the environment only)
+        FakeOllama.replies = ["```cpp\n" + ADD + "```"]
+        c, b = call(self.gateway, "/think", {"step": "add", "base_url": "http://169.254.169.254/"})
+        self.assertTrue(b["ok"], b)
 
     def test_gateway_think_validation(self):
         self.assertEqual(call(self.gateway, "/think", {"step": ""})[0], 400)

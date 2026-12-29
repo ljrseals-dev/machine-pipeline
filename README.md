@@ -43,10 +43,13 @@ curl -s localhost:8787/think -H "X-Token: $MT_TOKEN" -H 'Content-Type: applicati
 - The gateway can reach Ollama (and the internet); the runner cannot.
 
 ## Verification status (be aware)
-- Tested here: the server code, auth, validation, retries, runner/gateway split and the policy/limits, via `python3 -m unittest discover tests -v` (14 tests, using a g++ stand-in for ftlc and a fake Ollama).
-- **Not tested here: the Docker build and compose run** (no Docker in the authoring environment). The Dockerfile installs FTLC with its official installer and fails the build if the binary can't be found or a smoke compile fails. Docs I found don't state where the Linux installer puts the binary or whether Linux arm64 is supported, so compose forces `linux/amd64` (emulated on Apple silicon). If `docker compose build` fails, the error message from `install-ftlc.sh` will say which step.
+- Tested here: the server code, auth, validation, retries, runner/gateway split and the policy/limits, via `python3 -m unittest discover tests -v` (16 tests, using a g++ stand-in for ftlc and fake Ollama / OpenAI-style servers).
+- **Not tested here: the Docker build and compose run** (no Docker in the authoring environment). The Dockerfile installs FTLC with its official installer and fails the build if the binary can't be found or a smoke compile fails. FTLC's README lists arm64 Linux as supported, so compose uses your native architecture. The docs I found don't say where the Linux installer puts the binary. If `docker compose build` fails, the error message from `install-ftlc.sh` will say which step.
 - Check after first start: `docker compose exec runner ftlc --version`.
 
+## Model backends
+`ollama` (default) or `openai` (any OpenAI-compatible local server: LM Studio, llama.cpp `llama-server`, `mlx_lm.server`, vLLM). Set `MT_BACKEND` in `.env`, or per request: `{"step":"...","backend":"openai","model":"<name>"}`. Server addresses come only from the environment, so clients cannot make the gateway call arbitrary URLs.
+
 ## Env vars
-`MT_TOKEN` (required), `OLLAMA_HOST` (default `http://host.docker.internal:11434`), `MT_MODEL`, `MT_MAX_PARALLEL` (runner, default 2), `MT_VERBOSE=1`.
+`MT_TOKEN` (required), `MT_BACKEND`, `OLLAMA_HOST` (default `http://host.docker.internal:11434`), `OPENAI_BASE_URL` (default `http://host.docker.internal:1234/v1`), `OPENAI_API_KEY`, `MT_MODEL`, `MT_MAX_PARALLEL` (runner, default 2), `MT_VERBOSE=1`.
 Local dev without Docker: `ROLE=standalone MT_TOKEN=x FTLC=/path/to/ftlc python3 app/appliance.py` (kernels then run beside the network; not for production).

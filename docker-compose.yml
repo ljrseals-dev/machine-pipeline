@@ -6,12 +6,12 @@
 # runner  : compiles + runs kernels. Lives ONLY on an `internal` network (no internet, no host access).
 # gateway : the only published port (127.0.0.1:8787). Talks to Ollama on the host and to the runner.
 #
-# platform: FTLC's Linux build is documented for x86-64. On Apple silicon Docker Desktop runs it
-# through emulation. If your FTLC supports Linux arm64, delete the two `platform:` lines.
+# Platform: FTLC's README lists x86-64 Linux (best support) and arm64 Linux, so Docker uses your native
+# architecture (arm64 on Apple silicon). Avoid forcing linux/amd64 on a Mac: emulation can lack the AVX2
+# instructions FTLC targets by default on x86-64 (add -march=x86-64 if you must).
 x-common: &common
   build: .
   image: machine-thought-appliance:0.1.0
-  platform: linux/amd64
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -41,8 +41,11 @@ services:
       <<: *env
       ROLE: gateway
       RUNNER_URL: http://runner:8788
+      MT_BACKEND: ${MT_BACKEND:-ollama}            # ollama | openai
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
-      MT_MODEL: ${MT_MODEL:-qwen2.5-coder:7b}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-http://host.docker.internal:1234/v1}   # LM Studio default
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-not-needed}
+      MT_MODEL: ${MT_MODEL:-}
     networks: [sandbox, edge]
     ports: ["127.0.0.1:8787:8787"]   # localhost only
     extra_hosts: ["host.docker.internal:host-gateway"]
