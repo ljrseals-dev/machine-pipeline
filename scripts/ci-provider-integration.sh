@@ -62,7 +62,7 @@ test -x "$PLUGIN_FTLC"
 "$PLUGIN_FTLC" --plugins
 
 # Compile and execute representative examples through the real plugin-enabled compiler.
-(cd "$FSM" && "$PLUGIN_FTLC" -o "$WORK/fsm-example" examples/agent_loop.cpp && "$WORK/fsm-example")
+(cd "$FSM/examples" && "$PLUGIN_FTLC" -o "$WORK/fsm-example" agent_loop.cpp && "$WORK/fsm-example")
 (cd "$SAT" && "$PLUGIN_FTLC" -o "$WORK/sat-example" examples/use_policy.cpp && "$WORK/sat-example" > "$WORK/proof.json")
 grep -q '"statements"' "$WORK/proof.json"
 (cd "$COST" && "$PLUGIN_FTLC" -o "$WORK/cost-example" examples/report.cpp && "$WORK/cost-example" > "$WORK/cost-report.txt")
