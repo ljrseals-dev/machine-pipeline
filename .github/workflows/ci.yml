@@ -29,6 +29,8 @@ jobs:
           MT_TOKEN: ci-only-test-token-not-for-production
         run: docker compose config --quiet
       - name: Build pinned FTLC appliance image
+        env:
+          MT_TOKEN: ci-only-test-token-not-for-production
         run: docker compose build --pull
       - name: Start isolated runner and gateway
         env:
