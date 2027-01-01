@@ -24,8 +24,9 @@ fetch_repo() {
 
 bash "$ROOT/docker/install-ftlc.sh"
 export PATH="$HOME/.local/bin:$PATH"
-readonly FTLC="$HOME/.local/bin/ftlc"
-"$FTLC" --version | grep -F "$FTLC_VERSION"
+readonly FTLC_BIN="$HOME/.local/bin/ftlc"
+export FTLC="$FTLC_BIN"
+"$FTLC_BIN" --version | grep -F "$FTLC_VERSION"
 
 curl --fail --location --silent --show-error --retry 3 "$FTLC_SOURCE_URL" -o "$WORK/ftlc-src.tar.gz"
 printf '%s  %s\n' "$FTLC_SOURCE_SHA256" "$WORK/ftlc-src.tar.gz" | sha256sum --check --status
@@ -55,7 +56,7 @@ cat > "$FTL_SRC/plugins/ftlc_plugins.inc" <<'EOF'
 EOF
 
 # Compile the actual FTLC 0.6.1 compiler with all five providers. No stub plugin.h is used.
-(cd "$FTL_SRC" && FTLC="$FTLC" sh plugins/build.sh)
+(cd "$FTL_SRC" && sh plugins/build.sh)
 readonly PLUGIN_FTLC="$FTL_SRC/ftlc-plugins"
 test -x "$PLUGIN_FTLC"
 "$PLUGIN_FTLC" --plugins
