@@ -53,6 +53,8 @@ class T(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import tempfile
+        shim = ROOT / "tests" / "ftlc_shim.py"
+        shim.chmod(0o755)  # GitHub contents API stores new text files as 100644; subprocess needs an executable shim.
         os.environ["FTLC"] = os.environ.get("MT_TEST_FTLC") or str(ROOT / "tests" / "ftlc_shim.py")
         os.environ["MACHINE_THOUGHT_CACHE"] = tempfile.mkdtemp()
         mt._version_of.cache_clear()
