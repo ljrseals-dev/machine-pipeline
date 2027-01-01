@@ -23,7 +23,7 @@ Therefore this work must not claim to have ported or reimplemented the FTLC comp
 | `machine-pipeline` | `75fee9d62c6149fd1526854d7f47db6ed30e7298` | Gateway/runner appliance, Dockerfile and Compose deployment | MIT |
 | `Phys-cache` | `114dd2f3e50d2c64ba9f2e42c8e8f79e23e318d2` | FTLC provider plus Python finished-artifact cache wrapper | MIT text present; GitHub metadata NOASSERTION |
 
-The four plugin repositories describe their test harnesses as using a stub `plugin/plugin.h`; their READMEs explicitly say they have not been tested inside a real FTLC build. Their plugin ABI compatibility is therefore unverified. `Phys-cache` likewise says its provider is not tested against a real FTLC build and its wrapper tests use a fake compiler. `machine-readable` allows a g++ shim when real FTLC is unavailable. The appliance README reports 16 Python tests using a g++ stand-in and explicitly says Docker build/Compose execution were not tested in its authoring environment.
+The four provider repositories describe their test harnesses as using a stub `plugin/plugin.h`; their READMEs explicitly say they have not been tested inside a real FTLC build. Inspection of the upstream FTLC 0.6.1 `src/plugin/plugin.h` confirms the provider registration fields (`name`, `providers`, `provide`), `FileIn::bytes`, `FileIn::error`, and `Out::declare` used by these provider sources are present. This is a source-level API shape match only; real compiler integration remains unverified. `Phys-cache` likewise says its provider is not tested against a real FTLC build and its wrapper tests use a fake compiler. `machine-readable` allows a g++ shim when real FTLC is unavailable. The appliance README reports 16 Python tests using a g++ stand-in and explicitly says Docker build/Compose execution were not tested in its authoring environment.
 
 ## Component ownership and integration boundaries
 
@@ -37,6 +37,14 @@ The four plugin repositories describe their test harnesses as using a stub `plug
 - **Appliance:** `machine-pipeline/app`, Dockerfile, Compose and smoke tests.
 
 Do not copy provider source into the appliance until each provider's license notice, dependency closure, plugin ABI and real-compiler behavior are verified. Prefer a pinned, checksum-verified source bundle or reproducible build context with preserved notices.
+
+## Changes made in this build continuation
+
+- Replaced the floating FTLC shell installer with a pinned FTLC 0.6.1 release download.
+- Added architecture selection for x86-64 Linux and arm64 Linux.
+- Added SHA-256 verification against the upstream release `checksums.txt` values: x86-64 `f56505e5a38926543695e3bebd81381c1316384a6386f5229e3ba3570633ccee`; arm64 `438dd4d96176ebb74bc7c5f2123ece3ee036b03ae09269c7b4734ee6498ac964`.
+- Added a version check before recording the installed compiler path.
+- Added GitHub Actions jobs for Python tests and Docker/Compose smoke testing.
 
 ## Required build sequence
 
