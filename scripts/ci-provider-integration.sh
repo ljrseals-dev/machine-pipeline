@@ -62,15 +62,15 @@ test -x "$PLUGIN_FTLC"
 "$PLUGIN_FTLC" --plugins
 
 # Compile and execute representative examples through the real plugin-enabled compiler.
-(cd "$FSM/examples" && "$PLUGIN_FTLC" -o "$WORK/fsm-example" agent_loop.cpp && "$WORK/fsm-example")
-(cd "$SAT" && "$PLUGIN_FTLC" -o "$WORK/sat-example" examples/use_policy.cpp && "$WORK/sat-example" > "$WORK/proof.json")
+(cd "$FSM/examples" && "$PLUGIN_FTLC" agent_loop.cpp -o "$WORK/fsm-example" && "$WORK/fsm-example")
+(cd "$SAT" && "$PLUGIN_FTLC" examples/use_policy.cpp -o "$WORK/sat-example" && "$WORK/sat-example" > "$WORK/proof.json")
 grep -q '"statements"' "$WORK/proof.json"
-(cd "$COST" && "$PLUGIN_FTLC" -o "$WORK/cost-example" examples/report.cpp && "$WORK/cost-example" > "$WORK/cost-report.txt")
+(cd "$COST" && "$PLUGIN_FTLC" examples/report.cpp -o "$WORK/cost-example" && "$WORK/cost-example" > "$WORK/cost-report.txt")
 grep -q 'std::sort' "$WORK/cost-report.txt"
-(cd "$CSV" && "$PLUGIN_FTLC" -o "$WORK/csv-example" examples/sma.cpp && "$WORK/csv-example")
+(cd "$CSV" && "$PLUGIN_FTLC" examples/sma.cpp -o "$WORK/csv-example" && "$WORK/csv-example")
 
 # Exercise the Python cache wrapper with the real plugin-enabled compiler.
-(cd "$PHYS" && FTLC="$PLUGIN_FTLC" python3 tools/physcache.py --cache-dir "$WORK/physcache" --verbose -- -o "$WORK/physcache-example" examples/physics.cpp)
+(cd "$PHYS" && FTLC="$PLUGIN_FTLC" python3 tools/physcache.py --cache-dir "$WORK/physcache" --verbose -- examples/physics.cpp -o "$WORK/physcache-example")
 "$WORK/physcache-example"
 
 echo "PASS: FTLC ${FTLC_VERSION} built and executed FSM, SAT, cost, CSV and Phys-cache provider examples."
